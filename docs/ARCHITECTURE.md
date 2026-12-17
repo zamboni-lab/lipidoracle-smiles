@@ -25,3 +25,7 @@
 1. **CXSMILES Canonicalization**: Parse the SMILES graph and CXSMILES trailer and canonicalize atom numbering via `cxsmiles::canonicalize`.
 2. **Subgraph Recognition**: Match headgroup core, trace attached acyl/alkyl chains, and decode double-bond geometry, ring/oxygen bridges, and `Sg:`/`m:`/`swappable` ambiguity layers into a candidate Shorthand2020 name (`src/reverse.rs`).
 3. **Round-Trip Verification**: Run the candidate name through `name2smiles` and `cxsmiles::canonicalize`; return `Some(name)` only if the regenerated canonical CXSMILES matches the input identically.
+
+## Downstream Vendoring
+
+`zamboni-lab/lipidoracle-rs` vendors a copy of this converter under `src/smiles/`. Compared against upstream `lipidoracle-smiles` at commit `cfd8320`, `lipidoracle-rs` at commit `c41da3c` carries local divergences in `consensus.rs`, `cxsmiles.rs`, `forward.rs`, and `reverse.rs`, so downstream drift must be accounted for explicitly when syncing changes across repositories.

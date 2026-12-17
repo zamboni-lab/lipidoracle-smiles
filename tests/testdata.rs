@@ -2,11 +2,13 @@
 //!
 //! Two complementary checks live here:
 //!
-//! * **Golden** (`name2smiles.csv`) — the exact strings the generator emits.
+//! * **Golden** (`name2smiles.csv`, `doc_examples.csv`) — the exact strings the
+//!   generator emits. Golden CSVs are regenerated only after the independent
+//!   formula and chemistry checks pass and the resulting diffs are reviewed.
 //! * **Property** (everything else) — statements derived from the *name*, not
-//!   recorded from the output: carbon counts, which atoms a block may point
-//!   at, which constructs are allowed to appear at all. These are the checks
-//!   that validate the encoded structure independently.
+//!   recorded from the output: independent Shorthand2020 molecular formulas,
+//!   carbon counts, which atoms a block may point at, and which constructs are
+//!   allowed to appear at all.
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -52,7 +54,10 @@ fn read_csv(file: &str) -> Vec<Vec<String>> {
 
 #[path = "support/atoms.rs"]
 mod atoms;
+#[path = "support/formula.rs"]
+mod formula;
 use atoms::atom_symbols;
+use formula::{shorthand_formula, smiles_formula};
 
 /// Splits a stored string into base SMILES, the `|...|` blocks, and the
 /// trailing size constraint (which lives *outside* the pipes and is not a
@@ -62,6 +67,90 @@ fn split_stored(stored: &str) -> (&str, &str) {
         Some((base, tail)) => (base, tail.split('|').next().unwrap_or("")),
         None => (stored, ""),
     }
+}
+
+/// Independently derives the molecular formula from every non-rejected
+/// Shorthand2020 lipid name in `name2smiles.csv` (and `doc_examples.csv`) and
+/// checks that the `expanded` SMILES column parses to the exact same element
+/// counts via `chematic_core` / `chematic_smiles`.
+#[test]
+fn expanded_smiles_match_independent_shorthand_formulas() {
+    let rows = read_csv("name2smiles.csv");
+    let non_rejected: Vec<&Vec<String>> = rows.iter().filter(|row| !row[1].is_empty()).collect();
+    assert!(
+        non_rejected.len() >= 80,
+        "expected full non-rejected corpus, got {} rows",
+        non_rejected.len()
+    );
+
+    let expected_count = non_rejected.len();
+    let mut checked = 0usize;
+    for row in &non_rejected {
+        let (name, expanded) = (&row[0], &row[2]);
+        assert!(
+            !expanded.is_empty(),
+            "{name}: non-rejected row must have an expanded SMILES"
+        );
+        let expected = shorthand_formula(name)
+            .unwrap_or_else(|err| panic!("{name}: independent formula failed: {err}"));
+        let actual = smiles_formula(expanded)
+            .unwrap_or_else(|err| panic!("{name}: expanded SMILES formula failed: {err}"));
+        assert_eq!(
+            actual, expected,
+            "{name}: expanded SMILES {expanded} has formula {actual}, expected {expected}"
+        );
+        checked += 1;
+    }
+    assert_eq!(
+        checked, expected_count,
+        "must check every non-rejected row without skipping"
+    );
+
+    // Also verify every documentation example and representative consensus-tail names.
+    for row in read_csv("doc_examples.csv") {
+        let (name, cxsmiles, expanded) = (&row[0], &row[1], &row[2]);
+        if cxsmiles.is_empty() {
+            continue;
+        }
+        let expected =
+            shorthand_formula(name).unwrap_or_else(|err| panic!("doc example {name}: {err}"));
+        let actual =
+            smiles_formula(expanded).unwrap_or_else(|err| panic!("doc example {name}: {err}"));
+        assert_eq!(
+            actual, expected,
+            "doc example {name}: expanded SMILES formula {actual} != expected {expected}"
+        );
+    }
+
+    for consensus_name in [
+        "FA 18:1(9) [DB sn1: \u{0394}9 92%]",
+        "FA 20:4;OH [OH: 11 50%, 13 50%]",
+        "LPE 20:4 [DB sn1: \u{0394}5 100%, \u{0394}8 100%, \u{0394}12 100% | \u{0394}14 50% | \u{0394}15 50%]",
+        "LPE 18:1(9);OH [OH sn1: 11 100%]",
+    ] {
+        let cxsmiles = name2smiles(consensus_name)
+            .unwrap_or_else(|| panic!("{consensus_name} should resolve"));
+        let expanded = smiles_expand(&cxsmiles);
+        let expected = shorthand_formula(consensus_name)
+            .unwrap_or_else(|err| panic!("{consensus_name}: {err}"));
+        let actual =
+            smiles_formula(&expanded).unwrap_or_else(|err| panic!("{consensus_name}: {err}"));
+        assert_eq!(
+            actual, expected,
+            "{consensus_name}: expanded SMILES formula {actual} != expected {expected}"
+        );
+    }
+
+    // Confirm the independent formula evaluator rejects generic oxygens and distinguishes DBE/modifications.
+    assert!(shorthand_formula("FA 18:0;O2").is_err());
+    assert_ne!(
+        shorthand_formula("FA 18:0"),
+        smiles_formula("OC(=O)CCCCCCCC=CCCCCCCCC")
+    );
+    assert_ne!(
+        shorthand_formula("FA 18:0;5OH"),
+        shorthand_formula("FA 18:0;5oxo")
+    );
 }
 
 #[test]
@@ -558,13 +647,15 @@ fn corpus_note(name: &str) -> &'static str {
 }
 
 /// Rewrites the generated columns of `name2smiles.csv` and `doc_examples.csv`
-/// from the names already listed there. Run after a *deliberate* encoding
-/// change, then read the diff — that diff is the only review a golden file
-/// ever gets:
+/// from the names already listed there. Golden CSVs (`name2smiles.csv`,
+/// `doc_examples.csv`) are regenerated only after a *deliberate* encoding
+/// change, the independent formula and chemistry checks pass, and the resulting
+/// diffs are reviewed:
 ///
 /// ```text
 /// cargo test --test testdata -- --ignored
 /// git diff testdata/
+/// cargo test --test testdata
 /// ```
 ///
 /// The `name` column is the corpus definition and is never rewritten; add a
