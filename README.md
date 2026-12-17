@@ -39,7 +39,7 @@ Add the crate as a dependency:
 lipid_notation = { git = "https://github.com/zamboni-lab/lipidoracle-smiles" }
 ```
 
-The minimum supported Rust version is 1.85.
+The minimum supported Rust version is 1.100.0.
 
 ## Public API
 
@@ -398,6 +398,15 @@ cargo test --test demo -- --ignored
 
 This updates [`demo.html`](demo.html), including large live SVG depictions from
 CDK Depict for each representable example.
+
+## Downstream vendoring
+
+[`zamboni-lab/lipidoracle-rs`](https://github.com/zamboni-lab/lipidoracle-rs)
+vendors a copy of this converter under `src/smiles/`. As of `lipidoracle-rs`
+commit `c41da3c` compared against upstream `lipidoracle-smiles` commit
+`cfd8320`, that vendored copy carries local divergences in `consensus.rs`,
+`cxsmiles.rs`, `forward.rs`, and `reverse.rs`. Check both repositories before
+assuming changes here are automatically reflected downstream.
 
 ## License
 
