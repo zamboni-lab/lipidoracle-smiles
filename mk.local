@@ -14,3 +14,14 @@
 #
 # Any ./mk task name the standard runner does not know runs that cargo-make task.
 
+# Cargo.lock is gitignored (library crate), while ./mk gates pass --locked.
+# Generate Cargo.lock during ./mk setup (including CI) when absent.
+# shellcheck disable=SC2329  # invoked indirectly by .mk/tier.sh:cargo_make
+task_generate_lockfile() {
+    if [ ! -f Cargo.lock ]; then
+        cargo generate-lockfile
+    fi
+}
+# shellcheck disable=SC2034  # read by .mk/tools.sh:cmd_setup
+LOCAL_SETUP=(generate_lockfile)
+
