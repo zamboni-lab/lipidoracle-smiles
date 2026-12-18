@@ -186,7 +186,7 @@ pub(crate) fn generate_smiles(name: &str) -> Option<String> {
     let single_chain = is_single_chain_class(canonical.split(' ').next().unwrap_or(&canonical));
     Some(
         match tail.as_deref().and_then(crate::consensus::parse_tail) {
-            Some(entries) => attach_consensus(built, single_chain, &entries),
+            Some(entries) => attach_consensus(&built, single_chain, &entries),
             None => built.smiles,
         },
     )
@@ -213,7 +213,7 @@ fn is_single_chain_class(class: &str) -> bool {
 /// Nothing here touches the CXSMILES fields themselves — the consensus is
 /// metadata and stays in the trailer, which is what it is for.
 fn attach_consensus(
-    built: Built,
+    built: &Built,
     single_chain: bool,
     entries: &[crate::consensus::Consensus],
 ) -> String {
@@ -226,7 +226,7 @@ fn attach_consensus(
     };
 
     // Label each `m:` stub `<abbr><n>`, so an unlocalized group has a name.
-    let stubs = stub_labels(base, &fields, &built);
+    let stubs = stub_labels(base, &fields, built);
     let mut sites: Vec<(String, usize)> = built
         .sn_sites
         .iter()
@@ -419,7 +419,9 @@ pub struct ChainAtoms {
 pub struct LipidStructure {
     /// Plain SMILES, already expanded — no CXSMILES suffix.
     pub smiles: String,
+    /// Per-chain carbon atom mappings in positional/sn order.
     pub chains: Vec<ChainAtoms>,
+    /// Total number of heavy atoms in `smiles`.
     pub atom_count: usize,
     /// False when the source name used `_` and the sn assignment shown is
     /// therefore one arbitrary choice among several.
@@ -1310,14 +1312,12 @@ fn insert_padding_atoms(smi: &str, inserts: &[(usize, usize)]) -> String {
             atom_idx += 1;
             continue;
         }
+        out.push(c);
         if starts_atom(c) {
-            out.push(c);
             if let Some(&n) = insert_map.get(&atom_idx) {
                 out.extend(core::iter::repeat_n('C', n));
             }
             atom_idx += 1;
-        } else {
-            out.push(c);
         }
         i += 1;
     }
@@ -1396,28 +1396,24 @@ fn placeholder_positions(carbon: u32, existing: &[u32], missing: usize) -> Vec<u
     result
 }
 
-fn parse_chain_token(tok: &str) -> Option<ParsedChain> {
-    let tok = tok.trim();
-    if tok == "0:0" {
-        return Some(ParsedChain {
-            prefix: ChainPrefix::Acyl,
-            carbon: 0,
-            db_pos: Vec::new(),
-            mods: Vec::new(),
-            rings: Vec::new(),
-        });
+fn strip_branch_prefix(s: &str) -> Option<(u32, &str)> {
+    if let Some(rest) = s.strip_prefix("iso-") {
+        Some((1, rest))
+    } else {
+        s.strip_prefix("anteiso-").map(|rest| (2, rest))
     }
+}
 
+fn parse_chain_prefixes(tok: &str) -> (ChainPrefix, Option<u32>, &str) {
     let mut prefix = ChainPrefix::Acyl;
     let mut s = tok;
-    let mut branch_offset: Option<u32> = None;
-    if let Some(rest) = s.strip_prefix("iso-") {
-        branch_offset = Some(1);
+    let mut branch_offset = if let Some((offset, rest)) = strip_branch_prefix(s) {
         s = rest;
-    } else if let Some(rest) = s.strip_prefix("anteiso-") {
-        branch_offset = Some(2);
-        s = rest;
-    }
+        Some(offset)
+    } else {
+        None
+    };
+
     if let Some(rest) = s.strip_prefix("O-") {
         prefix = ChainPrefix::EtherAlkyl;
         s = rest;
@@ -1435,15 +1431,29 @@ fn parse_chain_token(tok: &str) -> Option<ParsedChain> {
         prefix = ChainPrefix::SphingoidT;
         s = &s[1..];
     }
-    if branch_offset.is_none() {
-        if let Some(rest) = s.strip_prefix("iso-") {
-            branch_offset = Some(1);
-            s = rest;
-        } else if let Some(rest) = s.strip_prefix("anteiso-") {
-            branch_offset = Some(2);
-            s = rest;
-        }
+
+    if branch_offset.is_none()
+        && let Some((offset, rest)) = strip_branch_prefix(s)
+    {
+        branch_offset = Some(offset);
+        s = rest;
     }
+    (prefix, branch_offset, s)
+}
+
+fn parse_chain_token(tok: &str) -> Option<ParsedChain> {
+    let tok = tok.trim();
+    if tok == "0:0" {
+        return Some(ParsedChain {
+            prefix: ChainPrefix::Acyl,
+            carbon: 0,
+            db_pos: Vec::new(),
+            mods: Vec::new(),
+            rings: Vec::new(),
+        });
+    }
+
+    let (prefix, branch_offset, s) = parse_chain_prefixes(tok);
 
     let (c_str, rest) = s.split_once(':')?;
     let mut carbon: u32 = c_str.parse().ok()?;
@@ -1561,7 +1571,7 @@ fn parse_modification_segment(
     ring_db: &mut Vec<DbPos>,
     oxy_declared: &mut u32,
 ) -> Option<()> {
-    if let Some(ring) = parse_ring_segment(seg, carbon, ring_db)? {
+    if let RingSegment::Ring(ring) = parse_ring_segment(seg, carbon, ring_db)? {
         rings.push(ring);
         return Some(());
     }
@@ -1650,19 +1660,25 @@ fn ring_at(start: u32, size: u32, carbon: u32) -> Option<Ring> {
     })
 }
 
+/// Result of scanning a modification segment for a `cyX` ring token.
+enum RingSegment {
+    NotARing,
+    Ring(Ring),
+}
+
 /// A Table 1B `cyX` segment: `<start>-<end>cy<ring atoms>[:<DBEs>[(<pos>)]]`,
 /// e.g. `11-13cy3:0` (lactobacillic acid) or `9-11cy3:1(9)` (sterculic).
-/// Returns `Some(None)` when the segment is not a ring at all.
+/// Returns `Ok-equivalent Some(RingSegment::NotARing)` when the segment is not a ring at all.
 ///
 /// A ring's own double bonds are declared inside it and are *additional* to
 /// the chain's `C:DBE` count, so they are collected separately in `ring_db`
 /// and merged after that count has been checked.
-fn parse_ring_segment(seg: &str, carbon: u32, ring_db: &mut Vec<DbPos>) -> Option<Option<Ring>> {
+fn parse_ring_segment(seg: &str, carbon: u32, ring_db: &mut Vec<DbPos>) -> Option<RingSegment> {
     let Some((span, rest)) = seg.split_once("cy") else {
-        return Some(None);
+        return Some(RingSegment::NotARing);
     };
     let Some((start, end)) = span.split_once('-') else {
-        return Some(None);
+        return Some(RingSegment::NotARing);
     };
     let start: u32 = start.trim().parse().ok()?;
     let end: u32 = end.trim().parse().ok()?;
@@ -1702,7 +1718,7 @@ fn parse_ring_segment(seg: &str, carbon: u32, ring_db: &mut Vec<DbPos>) -> Optio
             placeholder: false,
         });
     }
-    Some(Some(Ring {
+    Some(RingSegment::Ring(Ring {
         start,
         end,
         bridge: None,

@@ -50,8 +50,6 @@
 //! line on it and keep field 1 as the ID, so `Δ5 100%` becomes `5@100`. The
 //! tail is reconstructed in its original spelling on the way back out.
 
-use core::fmt::Write as _;
-
 /// One called position and the confidence behind it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Call {
@@ -172,12 +170,11 @@ pub(crate) fn tokens(
                     group
                         .iter()
                         .map(|call| {
-                            let mut out = call.pos.to_string();
-                            if entry.kind != "DB" {
-                                out.push_str(&entry.kind);
+                            if entry.kind == "DB" {
+                                format!("{}@{}", call.pos, call.percent)
+                            } else {
+                                format!("{}{}@{}", call.pos, entry.kind, call.percent)
                             }
-                            let _ = write!(out, "@{}", call.percent);
-                            out
                         })
                         .collect::<Vec<_>>()
                         .join(",")

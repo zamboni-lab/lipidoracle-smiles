@@ -664,6 +664,10 @@ fn corpus_note(name: &str) -> &'static str {
 /// precisely to be independent of what the code emits.
 #[test]
 #[ignore = "rewrites the checked-in testdata corpus"]
+#[expect(
+    clippy::print_stdout,
+    reason = "manual #[ignore] fixture regenerator prints progress"
+)]
 fn write_testdata_corpus() {
     for (file, with_note) in [("name2smiles.csv", false), ("doc_examples.csv", true)] {
         let path = testdata(file);
