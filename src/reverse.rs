@@ -1163,6 +1163,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "graph-isomorphism round-trip exceeds Miri nightly budget"
+    )]
     fn plain_chains_come_back_exactly() {
         for name in [
             "FA 18:0",
@@ -1194,6 +1198,10 @@ mod tests {
     /// shorthand it is indistinguishable from, the same way `DG 16:0/0:0`
     /// collapses to `MG 16:0`.
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "graph-isomorphism round-trip exceeds Miri nightly budget"
+    )]
     fn lyso_forms_round_trip_and_sn1_collapses_to_shorthand() {
         for class in ["LPC", "LPE", "LPA", "LPI", "LPS", "LPG"] {
             assert_eq!(
@@ -1216,6 +1224,10 @@ mod tests {
 
     /// Undetermined structural features remain undetermined after a round trip.
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "graph-isomorphism round-trip exceeds Miri nightly budget"
+    )]
     fn undetermined_things_stay_undetermined() {
         for name in [
             "FA 18:1",               // unlocalized double bond -> Sg:
@@ -1233,6 +1245,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "graph-isomorphism round-trip exceeds Miri nightly budget"
+    )]
     fn sphingoid_bases_recover_their_prefix_and_n_acyl() {
         for name in [
             "Cer d18:1(4)/16:0",
@@ -1247,6 +1263,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "graph-isomorphism round-trip exceeds Miri nightly budget"
+    )]
     fn table_1a_groups_and_table_1b_rings_survive() {
         for name in [
             "FA 18:0;5Me",
@@ -1295,6 +1315,10 @@ mod tests {
     /// name for the *tampered* structure, or nothing at all — never the name
     /// of the structure it was derived from.
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "graph-isomorphism round-trip exceeds Miri nightly budget"
+    )]
     fn a_tampered_structure_never_returns_the_original_name() {
         let name = "PC 16:0/18:1(9)";
         let original = generate_smiles(name).unwrap();
@@ -1325,6 +1349,10 @@ mod tests {
     /// A chain read back and written out again must be a fixed point: if the
     /// first trip canonicalized anything, the second must change nothing.
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "graph-isomorphism round-trip exceeds Miri nightly budget"
+    )]
     fn the_round_trip_is_idempotent() {
         for name in [
             "FA 18:0;ep(5)",
@@ -1339,6 +1367,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "graph-isomorphism round-trip exceeds Miri nightly budget"
+    )]
     fn conjugated_polyenes_partial_stereobonds_sphingoid_d3_and_many_sg_vars_round_trip() {
         for name in [
             // 1. Conjugated dienes (all 4 Z/E combinations) and conjugated triene

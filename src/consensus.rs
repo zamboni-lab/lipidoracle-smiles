@@ -418,6 +418,10 @@ mod round_trip {
     /// which is the whole point of carrying it in the trailer instead of
     /// throwing it away.
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "graph-isomorphism round-trip exceeds Miri nightly budget"
+    )]
     fn consensus_survives_the_round_trip() {
         for name in [
             // FA has one chain, so its tail carries no `snN` anchor at all.
@@ -438,6 +442,10 @@ mod round_trip {
     /// older name might carry, but the anchor is a lie for a lipid with only
     /// one chain — the round trip strips it back down to the bare form.
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "graph-isomorphism round-trip exceeds Miri nightly budget"
+    )]
     fn a_stray_sn1_on_a_single_chain_lipid_is_stripped() {
         let smiles = name2smiles("FA 20:4;OH [OH sn1: 11 50%, 13 50%]")
             .expect("sn1 must still be accepted for backward compatibility");

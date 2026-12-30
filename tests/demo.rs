@@ -398,6 +398,7 @@ The full uncertainty encoding remains in the data columns.</p>
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "full demo sweep exceeds Miri nightly budget")]
 fn representative_examples_are_convertible_or_explicitly_rejected() {
     for example in EXAMPLES {
         validate(example, &evaluate(example));
@@ -405,6 +406,7 @@ fn representative_examples_are_convertible_or_explicitly_rejected() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "full demo regeneration exceeds Miri nightly budget")]
 fn checked_in_demo_matches_the_generator() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("demo.html");
     let checked_in = std::fs::read_to_string(&path)
