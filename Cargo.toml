@@ -10,8 +10,8 @@ keywords = ["cheminformatics", "cxsmiles", "lipidomics", "lipids", "smiles"]
 categories = ["science"]
 
 [dependencies]
-chematic-core = "1.2.1"
-chematic-smiles = "1.2.1"
+chematic-core = "1.3.17"
+chematic-smiles = "1.3.17"
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

@@ -1116,7 +1116,7 @@ fn rename_constraint_vars(constraint: &str, var_renaming: &HashMap<String, Strin
 /// caught by their `C` and `B`, and neither trailing letter is itself in
 /// the set. Ring-closure labels (`%10`) are punctuation and count for
 /// nothing, which is what the `Sg:`/`m:` indices expect.
-pub(crate) fn count_atoms(smiles: &str) -> usize {
+fn count_atoms(smiles: &str) -> usize {
     let mut count = 0;
     let mut chars = smiles.chars();
 
