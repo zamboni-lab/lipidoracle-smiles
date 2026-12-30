@@ -192,6 +192,10 @@ fn golden_strings_still_match() {
 }
 
 #[test]
+#[cfg_attr(
+    miri,
+    ignore = "full corpus canonicalization exceeds Miri nightly budget"
+)]
 fn every_stored_form_canonicalizes_idempotently() {
     for row in read_csv("name2smiles.csv") {
         let (name, stored) = (&row[0], &row[1]);
@@ -449,6 +453,7 @@ fn doc_examples_still_match() {
 ///    is what makes the round trip a validation rather than a formatting
 ///    check.
 #[test]
+#[cfg_attr(miri, ignore = "full corpus round-trip exceeds Miri nightly budget")]
 fn every_name_survives_the_round_trip() {
     let mut inexact = Vec::new();
 
@@ -528,6 +533,10 @@ fn every_name_survives_the_round_trip() {
 /// ambiguous original. Getting the original back would mean the expansion had
 /// smuggled its arbitrary choice in as a determination.
 #[test]
+#[cfg_attr(
+    miri,
+    ignore = "full corpus reverse-mapping exceeds Miri nightly budget"
+)]
 fn expanded_depictions_read_back_as_localized_names() {
     let mut checked = 0;
     for row in read_csv("name2smiles.csv") {

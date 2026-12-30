@@ -14,6 +14,7 @@ exclude_re = [
 ]
 
 test_tool = "nextest"
+additional_cargo_test_args = ["--profile", "mutants"]
 timeout_multiplier = 1.5
 # Skip gitignored directories when copying the tree; untracked non-ignored files are still copied.
 gitignore = true
